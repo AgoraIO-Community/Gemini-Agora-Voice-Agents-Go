@@ -55,7 +55,7 @@ Required env vars:
 
 - `AGORA_APP_ID`
 - `AGORA_APP_CERTIFICATE`
-- `GOOGLE_API_KEY` (used by GeminiSTT)
+- `GOOGLE_API_KEY` (used by GeminiSTT, Gemini LLM, and Gemini TTS)
 
 Optional:
 
@@ -68,7 +68,7 @@ Example:
 AGORA_APP_ID=your_agora_app_id
 AGORA_APP_CERTIFICATE=your_agora_app_certificate
 GOOGLE_API_KEY=your_google_api_key
-AGENT_GREETING=Hi there! I'm Ada, your virtual assistant from Agora. How can I help?
+AGENT_GREETING=Hi there! I'm Gemini. How can I help?
 PORT=8000
 ```
 
@@ -101,7 +101,7 @@ agora project env write server/.env.local
 - `POST /startAgent`
 - `POST /stopAgent`
 
-`/get_config` returns a one-hour combined RTC + RTM token. The active agent pipeline is GeminiSTT `gemini-3.5-transcribe-live` → Gemini `gemini-3.6-flash` → managed MiniMax TTS `speech_2_6_turbo`. `GOOGLE_API_KEY` is used by both Gemini stages; no MiniMax TTS service-account credentials are required. Sessions start through standard `NewAgoraClient`.
+`/get_config` returns a one-hour combined RTC + RTM token. The active agent pipeline is GeminiSTT `gemini-3.5-transcribe-live` → Gemini `gemini-3.6-flash` → Gemini TTS preview `gemini-3.8-flash-tts`. `GOOGLE_API_KEY` is used by both Gemini stages; no Gemini TTS service-account credentials are required. Sessions start through standard `NewAgoraClient`.
 
 Manual checks:
 
@@ -135,4 +135,6 @@ make verify-local-go
 
 - Local full-stack mode: Next rewrites proxy here through `AGENT_BACKEND_URL`
 - Deployment mode: deploy this service separately and point the Next app's `AGENT_BACKEND_URL` at it
-- This backend uses Gin plus the official Go Agent Server SDK, not a hand-written direct REST client
+- This backend uses Gin plus the official Go Agent Server SDK v2.11.0, not a hand-written direct REST client
+
+This demo uses the published Agora Agent Kit SDK v2.11.0. Gemini TTS is a preview provider; see the root README for model, voice, and style settings.

@@ -9,7 +9,6 @@ import (
 	"os"
 	"strings"
 	"testing"
-
 )
 
 type fakeSession struct {
@@ -119,13 +118,13 @@ func TestGenerateConfigCreatesDefaults(t *testing.T) {
 func TestAgentServiceStartValidation(t *testing.T) {
 	service := &agentService{}
 
-	if _, err := service.start("", 1, 1); err == nil || err.Error() != "channel_name is required and cannot be empty" {
+	if _, err := service.start("", 1, 1, nil); err == nil || err.Error() != "channel_name is required and cannot be empty" {
 		t.Fatalf("expected channel validation error, got %v", err)
 	}
-	if _, err := service.start("room", 0, 1); err == nil || err.Error() != "agent_uid is required and cannot be empty" {
+	if _, err := service.start("room", 0, 1, nil); err == nil || err.Error() != "agent_uid is required and cannot be empty" {
 		t.Fatalf("expected agent uid validation error, got %v", err)
 	}
-	if _, err := service.start("room", 1, 0); err == nil || err.Error() != "user_uid is required and cannot be empty" {
+	if _, err := service.start("room", 1, 0, nil); err == nil || err.Error() != "user_uid is required and cannot be empty" {
 		t.Fatalf("expected user uid validation error, got %v", err)
 	}
 }

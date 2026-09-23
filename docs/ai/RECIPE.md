@@ -5,7 +5,7 @@ extension_points:
   - id: agent.prompt
     name: Ada system prompt and greeting
   - id: agent.pipeline
-    name: GeminiSTT, Gemini LLM, MiniMaxTTS, VAD, and session settings
+    name: GeminiSTT, Gemini LLM, GeminiTTS, VAD, and session settings
   - id: api.routes
     name: Go backend routes exposed through Next rewrites
   - id: ui.conversation
@@ -49,7 +49,7 @@ This base recipe provides a copyable split-process starter with:
 - Go Gin token generation and managed agent lifecycle.
 - Next.js browser UI with RTC audio, RTM events, transcript, metrics, and connection status.
 - Rewrite-only `/api/*` browser facade that hides backend placement.
-- Default GeminiSTT → Gemini LLM → managed MiniMaxTTS configuration using one Google key.
+- Default GeminiSTT → Gemini LLM → GeminiTTS configuration using one Google key.
 - Contract and local smoke verification that do not require live Agora calls.
 
 ## Baseline Implementation Guidance
@@ -63,7 +63,7 @@ Do not recreate Agora ConvoAI integration from memory. Provider schemas, SDK bui
 | ID | Surface | Files | Intended Changes |
 | -- | ------- | ----- | ---------------- |
 | `agent.prompt` | Agent identity and first utterance | `server/agent.go`, `server/.env.example` | Change `adaPrompt`, the fallback greeting, or document `AGENT_GREETING` defaults. |
-| `agent.pipeline` | Gemini provider chain and session behavior | `server/agent.go`, `docs/ai/L1/L2/managed_agent_config.md` | Tune GeminiSTT, Gemini LLM, MiniMaxTTS, VAD, RTM parameters, metrics, idle timeout, or session expiry; preserve shared `GOOGLE_API_KEY`. |
+| `agent.pipeline` | Gemini provider chain and session behavior | `server/agent.go`, `docs/ai/L1/L2/managed_agent_config.md` | Tune GeminiSTT, Gemini LLM, GeminiTTS, VAD, RTM parameters, metrics, idle timeout, or session expiry; preserve shared `GOOGLE_API_KEY`. |
 | `api.routes` | Backend and browser API contract | `server/main.go`, `client/next.config.ts`, `client/src/services/api.ts`, `client/scripts/verify-api-contracts.ts` | Add or change route handlers, rewrites, request bodies, response payloads, and contract checks together. |
 | `ui.conversation` | Browser conversation experience | `client/src/components/`, `client/src/lib/conversation.ts`, `client/src/types/conversation.ts` | Customize pre-call UI, connection details, transcript rendering, metrics, visualizer, mic controls, or end-call behavior. |
 | `verification.contracts` | Local confidence checks | `Makefile`, `package.json`, `client/scripts/`, `server/main_test.go`, `server/cmd/fake-server/main.go` | Extend checks when routes, request shapes, or local runtime assumptions change. |
@@ -77,7 +77,7 @@ Do not recreate Agora ConvoAI integration from memory. Provider schemas, SDK bui
 | `secrets.server-only` | `AGORA_APP_CERTIFICATE` stays in the Go server environment and never in `client/` or `NEXT_PUBLIC_*` variables. | Protects token signing credentials. |
 | `uid.concrete-rtm` | Backend-generated UIDs must be non-zero before RTM login or renewal. | RTM tokens are tied to a concrete login subject; `0` is not valid for RTM. |
 | `token.renewal-two-uids` | Renewal keeps separate RTC and RTM token requests when their UIDs can differ. | Prevents RTM renewal with a token minted for the wrong UID. |
-| `agent.gemini-defaults` | GeminiSTT, Gemini LLM, and managed MiniMaxTTS remain the default path; Gemini stages reuse `GOOGLE_API_KEY`. | Keeps the demos aligned while making provider ownership explicit. |
+| `agent.gemini-defaults` | GeminiSTT, Gemini LLM, and GeminiTTS remain the default path; Gemini stages reuse `GOOGLE_API_KEY`. | Keeps the demos aligned while making provider ownership explicit. |
 
 ## Stable Contracts
 

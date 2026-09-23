@@ -6,12 +6,12 @@
 
 | Field         | Value                                                              |
 | ------------- | ------------------------------------------------------------------ |
-| Repo          | `AgoraIO-Conversational-AI/agent-quickstart-go`                    |
+| Repo          | `AgoraIO-Community/Gemini-Agora-Voice-Agents-Go`                    |
 | Type          | `distributed-system` (single repo, two co-located processes)       |
 | Language      | Go 1.23 (Gin) backend + Next.js 16 / React 19 / TypeScript client  |
 | Deploy Target | `client/` as Next.js app with rewrites to a reachable Go service   |
 | Owner         | Agora Conversational AI DevEx                                      |
-| Last Reviewed | 2026-08-26                                                         |
+| Last Reviewed | 2026-09-23                                                         |
 | Recipe Role   | `base`                                                             |
 | Recipe Version| `1.0.0`                                                            |
 | Recipe Status | `stable`                                                     |

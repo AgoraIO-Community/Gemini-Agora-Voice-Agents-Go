@@ -80,7 +80,7 @@ server/                   # Go (Gin) backend
 | `client/scripts/verify-local-proxy.ts`              | Smoke test: fake server + Next rewrites round-trip.                      |
 | `client/scripts/verify-local-go.ts`                 | Builds `cmd/fake-server` binary, runs full local Go path.                |
 | `server/main.go`                                    | Router, env load, handlers, validation error mapping.                    |
-| `server/agent.go`                                   | `agentService`: standard client, shared-key GeminiSTT → Gemini → MiniMaxTTS, retained-session lifecycle. |
+| `server/agent.go`                                   | `agentService`: standard client, shared-key GeminiSTT → Gemini → GeminiTTS, retained-session lifecycle. |
 | `server/cmd/fake-server/main.go`                    | In-process stand-in for the real backend during verification.            |
 | `server/main_test.go`                               | `go test ./...` coverage for routes + helpers.                           |
 

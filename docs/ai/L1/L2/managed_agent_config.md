@@ -8,7 +8,7 @@ All managed agent configuration is in `server/agent.go`. The browser sends `{ ch
 
 ## The Agent Builder Chain
 
-The standard `NewAgoraClient` starts the GeminiSTT provider session. All three provider stages reuse `GOOGLE_API_KEY`; Gemini LLM and MiniMaxTTS are Google-backed rather than Agora-managed.
+The standard `NewAgoraClient` starts the GeminiSTT provider session. All three provider stages reuse `GOOGLE_API_KEY`; Gemini LLM and GeminiTTS are Google-backed rather than Agora-managed.
 
 ```go
 agent := agentkit.NewAgent(
@@ -38,9 +38,9 @@ agent := agentkit.NewAgent(
         CustomVocabulary: []string{"Agora", "Gemini"},
         WordTimestamp: Agora.Bool(false),
     })).
-    WithTts(vendors.NewMiniMaxTTS(vendors.MiniMaxTTSOptions{
-        Key: s.googleAPIKey, VoiceName: "en-US-Chirp3-HD-Charon",
-        LanguageCode: "en-US", SampleRate: sampleRatePtr(vendors.SampleRate24kHz),
+    WithTts(vendors.NewGeminiTTS(vendors.GeminiTTSOptions{
+        APIKey: s.googleAPIKey, Model: "gemini-3.8-flash-tts",
+        Voice: "Puck", Style: "warm and reassuring",
     }))
 ```
 
@@ -93,7 +93,7 @@ Edit the `TurnDetectionConfig` passed to `agentkit.WithTurnDetectionConfig`. The
 
 ### Swap STT / LLM / TTS
 
-The defaults are `NewGeminiSTT` (`gemini-3.5-transcribe-live`), `NewGemini` (`gemini-3.6-flash`), and `NewMiniMaxTTS` (`en-US-Chirp3-HD-Charon`, `en-US`, 24000 Hz). They all reuse `GOOGLE_API_KEY`. Replace a constructor only for an intentional provider change, and document any new credential in `server/.env.example`.
+The defaults are `NewGeminiSTT` (`gemini-3.5-transcribe-live`), `NewGemini` (`gemini-3.6-flash`), and `NewGeminiTTS` (`gemini-3.8-flash-tts`, voice `Puck`). They all reuse `GOOGLE_API_KEY`. Replace a constructor only for an intentional provider change, and document any new credential in `server/.env.example`.
 
 Gemini custom vocabulary and word timestamps are incompatible. Keep `WordTimestamp` explicitly set to a false pointer whenever `CustomVocabulary` is configured; the SDK panics during configuration if it is true.
 
@@ -138,7 +138,7 @@ After editing `agent.go`, run `make fmt && make verify-backend`.
 | Symptom                                              | Cause                                                                  |
 | ---------------------------------------------------- | ---------------------------------------------------------------------- |
 | `500 Service not properly configured`                | Missing `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE`, or `GOOGLE_API_KEY` in `server/.env.local`. |
-| Agent joins but never speaks                         | `GOOGLE_API_KEY` missing/invalid or MiniMaxTTS voice settings changed incorrectly. |
+| Agent joins but never speaks                         | `GOOGLE_API_KEY` missing/invalid or GeminiTTS voice settings changed incorrectly. |
 | Agent state stuck in `IDLE`                          | `EnableRtm` is `false` in `WithAdvancedFeatures`, or RTM subscribed before login. |
 | Metrics events missing                               | `EnableMetrics` is not true, `DataChannel` is not `"rtm"`, or the service did not emit metrics. |
 | Build fails: `unknown field`                         | SDK version mismatch; run `go mod tidy` and check `server/go.mod`.      |

@@ -42,7 +42,7 @@ AGENT_BACKEND_URL=http://localhost:8000
 | ------------------------ | ----------- | -------- | --------------------------------------------------------------------- |
 | `AGORA_APP_ID`           | Go (server) | Yes      | Loaded in `newAgentService`.                                          |
 | `AGORA_APP_CERTIFICATE`  | Go (server) | Yes      | Loaded in `newAgentService`; never exposed to the browser.            |
-| `GOOGLE_API_KEY`         | Go (server) | Yes      | Reused by GeminiSTT, Gemini LLM, and MiniMaxTTS; server-only.          |
+| `GOOGLE_API_KEY`         | Go (server) | Yes      | Reused by GeminiSTT, Gemini LLM, and GeminiTTS; server-only.          |
 | `AGENT_GREETING`         | Go (server) | No       | Optional first utterance.                                             |
 | `PORT`                   | Go (server) | No       | Default `8000` (`main.go`).                                            |
 | `AGENT_BACKEND_URL`      | Next build  | Yes for rewrites | Empty/missing means no `/api/*` rewrites are registered.       |

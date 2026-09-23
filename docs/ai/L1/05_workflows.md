@@ -24,7 +24,7 @@ Edit `server/agent.go`:
 - **VAD:** edit `TurnDetectionConfig` (`SpeechThreshold`, `InterruptDurationMs`, `PrefixPaddingMs`, `SilenceDurationMs`, start/end mode).
 - **LLM:** change `vendors.NewGemini(...)`; the default model is `gemini-3.6-flash`.
 - **STT:** change `vendors.NewGeminiSTT(...)`; the GeminiSTT provider uses standard `NewAgoraClient`.
-- **TTS:** change `vendors.NewMiniMaxTTS(...)`; the default is `en-US-Chirp3-HD-Charon`, `en-US`, 24000 Hz.
+- **TTS:** change `vendors.NewGeminiTTS(...)`; the default model is `gemini-3.8-flash-tts` with voice `Puck`.
 - **Credentials:** all three default providers reuse `GOOGLE_API_KEY`; add another env var only for an intentional alternate provider.
 - **Agent parameters:** edit `agentkit.WithParameters(...)` / `WithAdvancedFeatures(...)` for server-side RTM data channel, error messages, and tool flags.
 - **Session:** edit `agentkit.CreateSessionOptions{...}` fields like `IdleTimeout`, `ExpiresIn`, and `EnableStringUID`.

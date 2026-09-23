@@ -28,13 +28,10 @@ func (w *wireRecorder) Do(req *http.Request) (*http.Response, error) {
 	}, nil
 }
 
-func TestStandardWireShape(t *testing.T) {
-	if os.Getenv("WIRE_CHECK") == "" {
-		t.Skip("set WIRE_CHECK=1")
-	}
-	os.Setenv("AGORA_APP_ID", "81190c52971d4004b7244bdcd93e2f34")
-	os.Setenv("AGORA_APP_CERTIFICATE", "0123456789abcdef0123456789abcdef")
-	os.Setenv("GOOGLE_API_KEY", "FAKEKEY")
+func TestPreviewWireShape(t *testing.T) {
+	t.Setenv("AGORA_APP_ID", "81190c52971d4004b7244bdcd93e2f34")
+	t.Setenv("AGORA_APP_CERTIFICATE", "0123456789abcdef0123456789abcdef")
+	t.Setenv("GOOGLE_API_KEY", "FAKEKEY")
 
 	svc, err := newAgentService()
 	if err != nil {
@@ -49,8 +46,9 @@ func TestStandardWireShape(t *testing.T) {
 		HTTPClient:     rec,
 	})
 
-	if _, err := svc.start("ch", 123456, 100); err != nil {
-		t.Logf("start returned: %v", err)
+	voice := "Kore"
+	if _, err := svc.start("ch", 123456, 100, &voice); err != nil {
+		t.Fatalf("start returned: %v", err)
 	}
 	if rec.req == nil {
 		t.Fatal("no request captured")
@@ -64,14 +62,19 @@ func TestStandardWireShape(t *testing.T) {
 		t.Fatal("request body has no properties object")
 	}
 
-	if got := rec.req.Header.Get("agora-feature"); got != "" {
-		t.Errorf("agora-feature = %q, want no preview gate", got)
+	if got := rec.req.Header.Get("agora-feature"); got != "gemini-live" {
+		t.Errorf("agora-feature = %q, want gemini-live", got)
 	}
-	if host := rec.req.URL.Host; host != "api.agora.io" {
-		t.Errorf("request host = %q, want the standard gateway", host)
+	if host := rec.req.URL.Host; host != "partner.ai.agora.io" {
+		t.Errorf("request host = %q, want the preview gateway", host)
 	}
 	if token, _ := props["token"].(string); token == "" {
 		t.Error("token is empty; the agent cannot join without one")
+	}
+
+	tts := props["tts"].(map[string]interface{})
+	if got := tts["params"].(map[string]interface{})["voice"]; got != "Kore" {
+		t.Fatalf("tts voice = %v, want Kore", got)
 	}
 
 	asr, ok := props["asr"].(map[string]interface{})
@@ -93,9 +96,9 @@ func TestStandardWireShape(t *testing.T) {
 	if got, _ := params["model"].(string); got != "gemini-3.5-transcribe-live" {
 		t.Errorf("asr.params.model = %v, want gemini-3.5-transcribe-live", params["model"])
 	}
-	codes, _ := params["language_codes"].([]interface{})
+	codes, _ := params["language_hints"].([]interface{})
 	if len(codes) != 1 || codes[0] != "en-US" {
-		t.Errorf("asr.params.language_codes = %v, want [en-US]", params["language_codes"])
+		t.Errorf("asr.params.language_hints = %v, want [en-US]", params["language_hints"])
 	}
 	if vocab, _ := params["custom_vocabulary"].([]interface{}); len(vocab) != 2 {
 		t.Errorf("asr.params.custom_vocabulary = %v, want 2 terms", params["custom_vocabulary"])

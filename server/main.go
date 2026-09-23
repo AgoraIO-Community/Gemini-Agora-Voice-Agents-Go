@@ -15,9 +15,10 @@ import (
 )
 
 type startAgentRequest struct {
-	ChannelName string `json:"channelName"`
-	RTCUid      int    `json:"rtcUid"`
-	UserUID     int    `json:"userUid"`
+	TTSVoice    *string `json:"ttsVoice"`
+	ChannelName string  `json:"channelName"`
+	RTCUid      int     `json:"rtcUid"`
+	UserUID     int     `json:"userUid"`
 }
 
 type stopAgentRequest struct {
@@ -89,7 +90,7 @@ func newRouter(service *agentService) *gin.Engine {
 			return
 		}
 
-		result, err := service.start(request.ChannelName, request.RTCUid, request.UserUID)
+		result, err := service.start(request.ChannelName, request.RTCUid, request.UserUID, request.TTSVoice)
 		if err != nil {
 			status, detail := toHTTPError(err)
 			c.JSON(status, gin.H{"detail": detail})
@@ -166,7 +167,8 @@ func isValidationError(message string) bool {
 	case "channel_name is required and cannot be empty",
 		"agent_uid is required and cannot be empty",
 		"user_uid is required and cannot be empty",
-		"agent_id is required and cannot be empty":
+		"agent_id is required and cannot be empty",
+		"ttsVoice must be a nonempty string of at most 64 characters":
 		return true
 	default:
 		return false

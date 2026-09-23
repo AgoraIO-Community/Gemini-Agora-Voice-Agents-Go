@@ -16,7 +16,7 @@
          │      │ RTM data                                                    │ HTTPS
          │ RTC  │                                                             ▼
          ▼      ▼                                                  Agora Conversational AI
-   Agora media + RTM cloud                             (GeminiSTT → Gemini → MiniMaxTTS session)
+   Agora media + RTM cloud                             (GeminiSTT → Gemini → GeminiTTS session)
 ```
 
 ## Voice Session Lifecycle
@@ -65,7 +65,7 @@ If `AGENT_BACKEND_URL` is unset/empty, **no rewrites register** — the client c
 
 - `agentService` holds the `agentkit.AgoraClient` built with `option.AreaUS` plus app ID / app certificate credentials.
 - `generateConfig(channel, uid)` treats missing, zero, and negative UIDs as "generate a usable UID", then calls `agentkit.GenerateConvoAIToken` with `ExpiresInHours(1)`.
-- `start(...)` constructs `agentkit.NewAgent(...)` with GeminiSTT / Gemini / MiniMaxTTS providers sharing `GOOGLE_API_KEY`, `WithTurnDetectionConfig`, server-side RTM/error parameters, then `agent.CreateSession(...)` + `session.Start(ctx)`.
+- `start(...)` constructs `agentkit.NewAgent(...)` with GeminiSTT / Gemini / GeminiTTS providers sharing `GOOGLE_API_KEY`, `WithTurnDetectionConfig`, server-side RTM/error parameters, then `agent.CreateSession(...)` + `session.Start(ctx)`.
 - `stop(agentId)` ends the session via the SDK.
 
 ## Managed Agent Defaults (server/agent.go)
@@ -74,7 +74,7 @@ If `AGENT_BACKEND_URL` is unset/empty, **no rewrites register** — the client c
 | ----- | ------------ | ------------------------------------------------------------ |
 | STT   | `GeminiSTT` | `gemini-3.5-transcribe-live`, `LanguageCodes: ["en-US"]` |
 | LLM   | `Gemini`    | `Model: "gemini-3.6-flash"`, `MaxHistory: 15`, `MaxOutputTokens: 1024`, `Temperature: 0.7`, `TopP: 0.95` |
-| TTS   | `MiniMaxTTS` | `VoiceName: "en-US-Chirp3-HD-Charon"`, `LanguageCode: "en-US"`, sample rate 24000 |
+| TTS | `GeminiTTS` | `gemini-3.8-flash-tts`, voice `Puck`, natural-language `style` |
 | VAD   | Agora        | `SpeechThreshold: 0.5`, start mode `vad`, `InterruptDurationMs: 160`, `PrefixPaddingMs: 300`, end mode `vad`, `SilenceDurationMs: 480` |
 
 Agent parameters: `DataChannel: "rtm"`, `EnableErrorMessage: true`, `EnableMetrics: true`. Advanced features: `EnableRtm: true`, `EnableTools: true`. Session options: `IdleTimeout: 30`, `ExpiresIn: ExpiresInHours(1)`, `EnableStringUID: false`.
@@ -90,3 +90,23 @@ Agent parameters: `DataChannel: "rtm"`, `EnableErrorMessage: true`, `EnableMetri
 - [Managed Agent Config](L2/managed_agent_config.md) — Full `agent.go` chain and tunable fields.
 - [Session Lifecycle](L2/session_lifecycle.md) — Detailed client orchestration including renewal.
 - [Verification Scripts](L2/verification_scripts.md) — How the contract harness asserts the proxy boundary.
+
+
+### Voice selection
+
+Choose a voice before starting a conversation. The selector lists all 30 Gemini
+voice names and defaults to Puck. The selected voice is sent as optional
+`ttsVoice` in the start request and applies to that session only. API callers
+that omit it retain the `GEMINI_TTS_VOICE` environment default (or Puck).
+End the conversation to choose another voice.
+
+The prompt describes the Gemini ASR/LLM/TTS pipeline and the session's selected
+voice and model. It permits occasional performance cues. The transcript view
+hides only known cues in agent messages (including incomplete streaming cues);
+raw toolkit events and TTS input remain unchanged. Streaming cue interpretation
+by the preview TTS has not been verified.
+
+The transcript header includes a **Show cues** toggle, off by default. It changes
+only rendered agent text and never modifies TTS input or raw transcript events.
+
+The agent introduces itself as **Gemini** in the prompt and default greeting.

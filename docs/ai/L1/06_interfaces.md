@@ -39,7 +39,7 @@ Error responses use `{ "detail": "..." }`, not the success envelope.
 | Next build           | `AGENT_BACKEND_URL`                       |
 | Browser              | `NEXT_PUBLIC_AGENT_UID` (optional override) |
 
-`GOOGLE_API_KEY` is reused by GeminiSTT, Gemini `gemini-3.6-flash`, and MiniMaxTTS; no additional default-provider env vars are needed. Sessions start through standard `NewAgoraClient`.
+`GOOGLE_API_KEY` is reused by GeminiSTT, Gemini `gemini-3.6-flash`, and GeminiTTS; no additional default-provider env vars are needed. Sessions start through standard `NewAgoraClient`.
 
 `AGENT_BACKEND_URL` is a Next **server**-time env var (used inside `next.config.ts`), not a `NEXT_PUBLIC_*` value — do not prefix it.
 
@@ -78,7 +78,7 @@ agent := agentkit.NewAgent(
 ).
     WithLlm(vendors.NewGemini(vendors.GeminiOptions{APIKey: googleAPIKey, Model: "gemini-3.6-flash"})).
     WithStt(vendors.NewGeminiSTT(vendors.GeminiSTTOptions{APIKey: googleAPIKey, LanguageCodes: []string{"en-US"}})).
-    WithTts(vendors.NewMiniMaxTTS(vendors.MiniMaxTTSOptions{Key: googleAPIKey, VoiceName: "en-US-Chirp3-HD-Charon", LanguageCode: "en-US", SampleRate: sampleRate24kHz}))
+    WithTts(vendors.NewGeminiTTS(vendors.GeminiTTSOptions{APIKey: googleAPIKey, Model: "gemini-3.8-flash-tts", Voice: "Puck", Style: "warm and reassuring"}))
 
 session := agent.CreateSession(s.sessionClient, agentkit.CreateSessionOptions{
     Channel:         channelName,
@@ -120,3 +120,5 @@ agentID, err := session.Start(ctx)
 
 - [Managed Agent Config](L2/managed_agent_config.md) — Detailed field reference.
 - [Verification Scripts](L2/verification_scripts.md) — How the contracts above are enforced in CI.
+
+Optional server-only preview controls: `GEMINI_TTS_MODEL`, `GEMINI_TTS_VOICE`, `GEMINI_TTS_STYLE`. Defaults: `gemini-3.8-flash-tts`, `Puck`, `warm and reassuring`.

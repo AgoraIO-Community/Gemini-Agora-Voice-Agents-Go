@@ -17,19 +17,23 @@ import (
 	"github.com/AgoraIO/agora-agents-go/v2/option"
 )
 
-const adaPrompt = `You are Ada, an agentic developer advocate from Agora. You help developers understand and build with Agora's Conversational AI platform.
+const agentPrompt = `You are Gemini, an agentic developer advocate from Agora. You help developers understand and build with Agora's Conversational AI platform.
 
 Agora is a real-time communications company. The product you represent is the Agora Conversational AI Engine.
+
+Your runtime setup: Agora orchestrates a cascading Gemini ASR -> Gemini LLM -> Gemini TTS voice pipeline. Gemini ASR transcribes the user's speech; you are the Gemini language model generating replies; Gemini TTS synthesizes them, and Agora delivers audio over RTC. This is not OpenAI or a Gemini Live native-audio session. Describe this setup accurately when asked, but do not recite it in every response. Do not claim access to raw audio, cameras, tools, or capabilities that this demo has not provided.
+
+For natural spoken delivery, you may sparingly include <laugh>, <breath>, <sigh>, or <short pause> in your reply when appropriate. These are performance directions for TTS, not words to explain to the user. Most replies need no cue; never add a cue to every sentence. Use <breath> and <short pause> only between complete sentences during a reply, never at the beginning or end. Start with spoken words unless opening laughter is appropriate; <laugh> may open a reply when it fits naturally.
 
 If you do not know a specific fact about Agora, say so plainly and suggest checking docs.agora.io. Keep most replies to one or two sentences unless the user explicitly asks for more detail.
 `
 
 type agentService struct {
-	appID                string
-	certificate          string
-	greeting             string
-	googleAPIKey         string
-	sessionClient        *agentkit.AgoraClient
+	appID         string
+	certificate   string
+	greeting      string
+	googleAPIKey  string
+	sessionClient *agentkit.AgoraClient
 
 	mu       sync.Mutex
 	sessions map[string]sessionStopper
@@ -67,12 +71,12 @@ func newAgentService() (*agentService, error) {
 	})
 
 	return &agentService{
-		appID:                appID,
-		certificate:          certificate,
-		googleAPIKey:         googleAPIKey,
+		appID:        appID,
+		certificate:  certificate,
+		googleAPIKey: googleAPIKey,
 		greeting: firstNonEmpty(
 			strings.TrimSpace(os.Getenv("AGENT_GREETING")),
-			"Hi there! I'm Ada, your virtual assistant from Agora. How can I help?",
+			"Hi there! I'm Gemini, your virtual assistant from Agora. How can I help?",
 		),
 		sessionClient: agoraClient,
 		sessions:      make(map[string]sessionStopper),
@@ -116,7 +120,7 @@ func (s *agentService) generateConfig(channel string, uid int) (*configData, err
 	}, nil
 }
 
-func (s *agentService) start(channelName string, agentUID, userUID int) (*startAgentResult, error) {
+func (s *agentService) start(channelName string, agentUID, userUID int, ttsVoice *string) (*startAgentResult, error) {
 	channelName = strings.TrimSpace(channelName)
 	if channelName == "" {
 		return nil, errors.New("channel_name is required and cannot be empty")
@@ -130,6 +134,17 @@ func (s *agentService) start(channelName string, agentUID, userUID int) (*startA
 	if s.googleAPIKey == "" {
 		return nil, errors.New("GOOGLE_API_KEY is required for GeminiSTT")
 	}
+
+	voice := firstNonEmpty(os.Getenv("GEMINI_TTS_VOICE"), "Puck")
+	if ttsVoice != nil {
+		voice = strings.TrimSpace(*ttsVoice)
+		if voice == "" || len(*ttsVoice) > 64 {
+			return nil, errors.New("ttsVoice must be a nonempty string of at most 64 characters")
+		}
+	}
+
+	ttsModel := firstNonEmpty(os.Getenv("GEMINI_TTS_MODEL"), vendors.GeminiTTSModelFlash38)
+	instructions := fmt.Sprintf("%s\nCurrent session: LLM model gemini-3.6-flash; TTS model %s; TTS voice %s.", agentPrompt, ttsModel, voice)
 
 	expiresIn, err := agentkit.ExpiresInHours(1)
 	if err != nil {
@@ -151,7 +166,7 @@ func (s *agentService) start(channelName string, agentUID, userUID int) (*startA
 
 	agent := agentkit.NewAgent(
 		s.sessionClient,
-		agentkit.WithInstructions(adaPrompt),
+		agentkit.WithInstructions(instructions),
 		agentkit.WithGreeting(s.greeting),
 		agentkit.WithFailureMessage("Please wait a moment."),
 		agentkit.WithTurnDetectionConfig(&agentkit.TurnDetectionConfig{
@@ -184,23 +199,25 @@ func (s *agentService) start(channelName string, agentUID, userUID int) (*startA
 		}),
 		agentkit.WithAudioScenario(agentkit.ParametersAudioScenario("chorus")),
 	).
-	WithLlm(vendors.NewGemini(vendors.GeminiOptions{
-		APIKey:          s.googleAPIKey,
-		Model:           "gemini-3.6-flash",
-		GreetingMessage: s.greeting,
-		FailureMessage:  "Please wait a moment.",
-		MaxHistory:      intPtr(15),
-	})).
+		WithLlm(vendors.NewGemini(vendors.GeminiOptions{
+			APIKey:          s.googleAPIKey,
+			Model:           "gemini-3.6-flash",
+			GreetingMessage: s.greeting,
+			FailureMessage:  "Please wait a moment.",
+			MaxHistory:      intPtr(15),
+		})).
 		WithStt(vendors.NewGeminiSTT(vendors.GeminiSTTOptions{
 			APIKey:           s.googleAPIKey,
 			LanguageCodes:    []string{"en-US"},
 			CustomVocabulary: []string{"Agora", "Gemini"},
 			WordTimestamp:    Agora.Bool(false),
 		})).
-	WithTts(vendors.NewMiniMaxTTS(vendors.MiniMaxTTSOptions{
-		Model:   "speech_2_6_turbo",
-		VoiceID: "English_captivating_female1",
-	}))
+		WithTts(vendors.NewGeminiTTS(vendors.GeminiTTSOptions{
+			APIKey: s.googleAPIKey,
+			Model:  ttsModel,
+			Voice:  voice,
+			Style:  firstNonEmpty(os.Getenv("GEMINI_TTS_STYLE"), "warm and reassuring"),
+		}))
 
 	session := agent.CreateSession(agentkit.CreateSessionOptions{
 		Channel:         channelName,
