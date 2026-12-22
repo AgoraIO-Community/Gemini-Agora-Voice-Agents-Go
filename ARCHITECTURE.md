@@ -42,8 +42,8 @@ Agora Cloud Services
 
 1. `GET /api/get_config` returns app ID, token, channel, user UID, and agent UID.
 2. `POST /api/startAgent` creates a managed agent session scoped to the requesting user.
-3. The agent runs GeminiSTT `gemini-3.5-transcribe-live` → Gemini `gemini-3.6-flash` → Gemini TTS preview, then publishes audio and transcript events over RTC/RTM.
-4. `POST /api/stopAgent` removes and stops the retained in-memory session; repeated IDs are idempotent.
+3. The agent runs GeminiSTT `gemini-3.5-transcribe-live` → Gemini `gemini-3.6-flash` → Gemini TTS `gemini-3.8-flash-tts` as an ephemeral v3 session, then publishes audio and transcript events over RTC/RTM.
+4. `POST /api/stopAgent` stops the retained in-memory session, or stops by session ID when this process has none; already-stopped sessions count as success.
 
 ## API Contract
 
@@ -57,7 +57,7 @@ The frontend always calls `/api/*`. `client/next.config.ts` rewrites those paths
 
 ## Authentication
 
-The Go backend uses app credentials mode with the official Agora Agent Server SDK for Go. Combined RTC + RTM tokens are generated from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`, and REST auth is handled by standard `NewAgoraClient`. GeminiSTT and Gemini LLM reuse `GOOGLE_API_KEY`; Gemini TTS uses the same Google API key through the preview endpoint.
+The Go backend uses app credentials mode with the official Agora Agent Server SDK for Go. RTC + RTM client tokens (no ConvoAI service) are generated from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`, and REST auth is handled by the v3 `NewAgoraClient`. GeminiSTT, Gemini LLM and Gemini TTS reuse `GOOGLE_API_KEY` as a BYOK credential.
 
 ## References
 

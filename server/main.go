@@ -168,7 +168,12 @@ func isValidationError(message string) bool {
 		"agent_uid is required and cannot be empty",
 		"user_uid is required and cannot be empty",
 		"agent_id is required and cannot be empty",
-		"ttsVoice must be a nonempty string of at most 64 characters":
+		"ttsVoice must be a nonempty string of at most 64 characters",
+		errChannelTooLong,
+		errUIDTooLarge,
+		errChannelNameTooLong,
+		errAgentUIDTooLarge,
+		errUserUIDTooLarge:
 		return true
 	default:
 		return false

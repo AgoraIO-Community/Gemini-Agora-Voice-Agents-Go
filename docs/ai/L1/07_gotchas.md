@@ -50,7 +50,7 @@ If RTC's `client.uid` is `0` (never reported), the handler skips. Swapping the t
 
 ## One Token String, Concrete UID
 
-The quickstart deliberately uses `GenerateConvoAIToken` for both RTC and RTM to keep setup simple. That only works after the backend has resolved a concrete user UID. Do not pass `0` through to RTM login or RTM renewal.
+The quickstart deliberately uses `GenerateClientToken` for both RTC and RTM to keep setup simple. That only works after the backend has resolved a concrete user UID. Do not pass `0` through to RTM login or RTM renewal.
 
 ## CORS Is Wide Open
 
@@ -80,3 +80,15 @@ RTM delivery, tool enablement, error messages, and data channel settings belong 
 
 - [Managed Agent Config](L2/managed_agent_config.md) — Server-side defaults.
 - [Verification Scripts](L2/verification_scripts.md) — Each verify script in detail.
+
+## v3 Rejects v2-Only Session Fields
+
+The v3 Platform API rejects `advanced_features.enable_rtm`, `parameters.data_channel`, `enable_metrics`, `enable_error_message`, and `expires_in`. RTM is always on, `AudioScenario` is a `CreateSessionOptions` field sent as `transport.audio_scenario`, and the session limit is `MaxDuration` in seconds. Agent metrics and error events are not delivered on v3 sessions, so the pipeline latency panel stays empty.
+
+## Keep Gemini STT on the GA Model
+
+`vendors.GeminiSTTModel35Live` (`gemini-3.5-transcribe-live`) is GA on v3. `gemini-transcribe-live-1` and `gemini-transcribe-1` are early access and only work on ephemeral sessions with an `agora-feature` header. Use `LanguageHints`; `LanguageCodes` is deprecated in v3.
+
+## No Angle Brackets in Instructions
+
+The v3 API does not accept angle-bracket tags such as `<laugh>` in agent instructions. The prompt writes performance cues in square brackets (`[laugh]`, `[breath]`, `[sigh]`, `[short pause]`), which the transcript view already hides.
