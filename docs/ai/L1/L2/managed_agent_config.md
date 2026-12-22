@@ -8,33 +8,29 @@ All managed agent configuration is in `server/agent.go`. The browser sends `{ ch
 
 ## The Agent Builder Chain
 
-The standard `NewAgoraClient` starts the GeminiSTT provider session. All three provider stages reuse `GOOGLE_API_KEY`; Gemini LLM and GeminiTTS are Google-backed rather than Agora-managed.
+The v3 `NewAgoraClient` starts an ephemeral session at `https://agents.api.agora.io`. All three provider stages reuse `GOOGLE_API_KEY` as a BYOK credential; Gemini STT, LLM and TTS are Google-backed rather than Agora-managed. They are GA on v3, so no `agora-feature` header is sent.
 
 ```go
 agent := agentkit.NewAgent(
     s.sessionClient,
-    agentkit.WithInstructions(adaPrompt),
+    agentkit.WithInstructions(instructions), // agentPrompt + current model and voice
     agentkit.WithGreeting(s.greeting),
-    agentkit.WithFailureMessage("Please wait a moment."),
     agentkit.WithTurnDetectionConfig(&agentkit.TurnDetectionConfig{
-        Language: Agora.AsrLanguageEnUs.Ptr(),
-        Config: &agentkit.TurnDetectionNestedConfig{/* VAD settings */},
+        Language:        Agora.AsrLanguageEnUs.Ptr(),
+        SpeechThreshold: float64Ptr(0.5),
+        StartOfSpeech: &agentkit.StartOfSpeechConfig{
+            Type: "vad", InterruptDurationMs: intPtr(160), PrefixPaddingMs: intPtr(300),
+        },
+        EndOfSpeech: &agentkit.EndOfSpeechConfig{Type: "vad", SilenceDurationMs: intPtr(480)},
     }),
-    agentkit.WithAdvancedFeatures(&agentkit.AdvancedFeatures{
-        EnableRtm: &enableRTM, EnableTools: &enableTools,
-    }),
-    agentkit.WithParameters(&agentkit.SessionParams{
-        DataChannel: &dataChannel, EnableErrorMessage: &enableErrorMessage,
-        EnableMetrics: &enableMetrics,
-    }),
-    agentkit.WithAudioScenario(agentkit.ParametersAudioScenario("chorus")),
 ).
     WithLlm(vendors.NewGemini(vendors.GeminiOptions{
         APIKey: s.googleAPIKey, Model: "gemini-3.6-flash",
-        MaxHistory: intPtr(15), MaxOutputTokens: intPtr(1024),
+        FailureMessage: "Please wait a moment.", MaxHistory: intPtr(15),
     })).
     WithStt(vendors.NewGeminiSTT(vendors.GeminiSTTOptions{
-        APIKey: s.googleAPIKey, LanguageCodes: []string{"en-US"},
+        APIKey: s.googleAPIKey, Model: vendors.GeminiSTTModel35Live,
+        LanguageHints: []string{"en-US"},
         CustomVocabulary: []string{"Agora", "Gemini"},
         WordTimestamp: Agora.Bool(false),
     })).
@@ -46,19 +42,19 @@ agent := agentkit.NewAgent(
 
 ## Session Options
 
-`CreateSession` takes the `AgoraClient` as its first argument, then the session options struct. `session.Start(ctx)` is called separately and returns the `agentID`.
+`CreateSession` takes the session options struct. `session.Start(ctx)` is called separately and returns the session ID, which the backend returns as `agent_id`.
 
 ```go
-session := agent.CreateSession(s.sessionClient, agentkit.CreateSessionOptions{
-    Channel:         channelName,
-    AgentUID:        strconv.Itoa(agentUID),
-    RemoteUIDs:      []string{strconv.Itoa(userUID)},
-    EnableStringUID: &enableStringUID,  // false
-    IdleTimeout:     &idleTimeout,      // 30
-    ExpiresIn:       expiresIn,
+session := agent.CreateSession(agentkit.CreateSessionOptions{
+    Channel:       channelName,
+    AgentUID:      strconv.Itoa(agentUID),
+    RemoteUIDs:    []string{strconv.Itoa(userUID)},
+    IdleTimeout:   &idleTimeout, // 30
+    MaxDuration:   &maxDuration, // 3600 seconds
+    AudioScenario: "chorus",
 })
 
-agentID, err := session.Start(ctx)
+sessionID, err := session.Start(ctx) // returned to the browser as agent_id
 ```
 
 | Option            | Effect                                                                      |
@@ -66,17 +62,17 @@ agentID, err := session.Start(ctx)
 | `Channel`         | The RTC channel the agent joins.                                            |
 | `AgentUID`        | UID the agent occupies; the backend returns this as `agent_uid` for the web client. |
 | `RemoteUIDs`      | Restricts the agent to the requester's UID; prevents cross-channel sniping. |
-| `EnableStringUID` | `false` keeps UIDs numeric for both RTC and RTM.                            |
 | `IdleTimeout`     | Seconds of silence before the session ends.                                 |
-| `ExpiresIn`       | Hard ceiling on session length, mirrors the 1-hour token.                   |
+| `MaxDuration`     | Hard ceiling on session length in seconds, mirrors the 1-hour token.        |
+| `AudioScenario`   | Sent as `transport.audio_scenario`; `chorus` suits the web client.          |
 
-`DataChannel`, `EnableRtm`, `EnableTools`, and `EnableErrorMessage` are **not** session options — they live on the agent via `agentkit.WithAdvancedFeatures` and `agentkit.WithParameters`.
+v3 has no `DataChannel`, `EnableRtm`, `EnableMetrics`, or `EnableErrorMessage` switches. RTM is always on; agent metrics and error events are not delivered.
 
 ## Editing Each Surface
 
 ### Change the prompt
 
-Edit the `adaPrompt` string constant at the top of `agent.go`. Keep it concise — long prompts amplify LLM latency.
+Edit the `agentPrompt` string constant at the top of `agent.go`. Keep it concise — long prompts amplify LLM latency. Do not use angle-bracket tags such as `<laugh>`; write performance cues in square brackets.
 
 ### Change the greeting
 
@@ -84,12 +80,12 @@ Set `AGENT_GREETING` in `server/.env.local`, or edit the fallback default in `ne
 
 ### Change VAD
 
-Edit the `TurnDetectionConfig` passed to `agentkit.WithTurnDetectionConfig`. The struct uses a `Config` wrapper field with nested `StartOfSpeech` and `EndOfSpeech` sub-structs — do **not** use a flat struct shape. Tuning notes:
+Edit the `TurnDetectionConfig` passed to `agentkit.WithTurnDetectionConfig`. v3 uses a flat struct: `SpeechThreshold`, `StartOfSpeech`, and `EndOfSpeech` sit directly on `TurnDetectionConfig`, and each boundary sets `Type: "vad"`. Tuning notes:
 
-- `SpeechThreshold` (on `TurnDetectionNestedConfig`) — VAD activation sensitivity (0.0–1.0). Lower values trigger on quieter audio.
-- `InterruptDurationMs` (on `StartOfSpeechVadConfig`) — minimum user speech before the agent yields. Lower = more responsive interruptions.
-- `PrefixPaddingMs` (on `StartOfSpeechVadConfig`) — audio captured before VAD triggers; raise this if early phonemes are clipped.
-- `SilenceDurationMs` (on `EndOfSpeechVadConfig`) — silence after speech before VAD ends the turn. Raise this for slow speakers.
+- `SpeechThreshold` — VAD activation sensitivity (0.0–1.0). Lower values trigger on quieter audio.
+- `InterruptDurationMs` (on `StartOfSpeechConfig`) — minimum user speech before the agent yields. Lower = more responsive interruptions.
+- `PrefixPaddingMs` (on `StartOfSpeechConfig`) — audio captured before VAD triggers; raise this if early phonemes are clipped.
+- `SilenceDurationMs` (on `EndOfSpeechConfig`) — silence after speech before VAD ends the turn. Raise this for slow speakers.
 
 ### Swap STT / LLM / TTS
 
@@ -100,8 +96,7 @@ Gemini custom vocabulary and word timestamps are incompatible. Keep `WordTimesta
 ### Session-Level Tuning
 
 - Lower `IdleTimeout` (e.g. 15) for short demos. It is a pointer field (`&idleTimeout`).
-- `DataChannel`, `EnableErrorMessage`, and `EnableMetrics` are set via `agentkit.WithParameters(&agentkit.SessionParams{...})` on the agent, not in `CreateSessionOptions`.
-- Switch `DataChannel` to `"sct"` only if you are not relying on RTM transcripts or the current RTM event handlers.
+- `MaxDuration` is in seconds; the SDK sends `lifecycle.max_duration_ms`.
 
 ## Response Contract
 
@@ -121,7 +116,7 @@ Gemini custom vocabulary and word timestamps are incompatible. Keep `WordTimesta
 
 The client stores `agent_id` in `agoraData` and later passes it to `/api/stopAgent`.
 
-Stop is best-effort from the browser perspective: `LandingPage` catches and logs stop failures. On the server, `agentService.stop` removes the mutex-protected retained session and calls `session.Stop(ctx)`. Unknown or repeated IDs are idempotent no-ops; standalone `StopAgent` is never used.
+Stop is best-effort from the browser perspective: `LandingPage` catches and logs stop failures. On the server, `agentService.stop` removes the mutex-protected retained session and calls `session.Stop(ctx)`. If there is no retained session, or it fails, it stops by ID through `client.Sessions.Stop`; 404 and 409 `TaskNotRunning` / `TaskConflict` count as already stopped.
 
 ## Verification
 
@@ -139,8 +134,9 @@ After editing `agent.go`, run `make fmt && make verify-backend`.
 | ---------------------------------------------------- | ---------------------------------------------------------------------- |
 | `500 Service not properly configured`                | Missing `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE`, or `GOOGLE_API_KEY` in `server/.env.local`. |
 | Agent joins but never speaks                         | `GOOGLE_API_KEY` missing/invalid or GeminiTTS voice settings changed incorrectly. |
-| Agent state stuck in `IDLE`                          | `EnableRtm` is `false` in `WithAdvancedFeatures`, or RTM subscribed before login. |
-| Metrics events missing                               | `EnableMetrics` is not true, `DataChannel` is not `"rtm"`, or the service did not emit metrics. |
+| Agent state stuck in `IDLE`                          | RTM subscribed before login.                                           |
+| Metrics events missing                               | Expected: v3 sessions do not deliver agent metrics.                    |
+| Assistant only says "Please wait a moment."          | The Gemini LLM call failed, for example a Google key without credits.  |
 | Build fails: `unknown field`                         | SDK version mismatch; run `go mod tidy` and check `server/go.mod`.      |
 
 ## Parity With the Python Quickstart
@@ -148,7 +144,7 @@ After editing `agent.go`, run `make fmt && make verify-backend`.
 The sibling [`agent-quickstart-python`](https://github.com/AgoraIO-Conversational-AI/agent-quickstart-python) repo builds the same provider pipeline in `server/src/agent.py`. When you change a shared agent field here:
 
 - Mirror the change in the Python repo's `agent.py` if the field is part of the family-wide product surface (model, voice, VAD, session options, advanced features, parameters).
-- Keep the field name identical wherever the SDK exposes it under the same name (e.g. `data_channel`, `idle_timeout`, `expires_in`, `enable_metrics`).
+- Keep the field name identical wherever the SDK exposes it under the same name (e.g. `idle_timeout`, `max_duration`, `audio_scenario`).
 - Cosmetic differences (snake_case Python vs CamelCase Go) are expected; semantic differences are not.
 
 There is no automated cross-repo check today — review by diffing `server/agent.go` against `server/src/agent.py` before merging.

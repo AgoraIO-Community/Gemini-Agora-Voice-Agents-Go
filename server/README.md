@@ -1,6 +1,6 @@
 # Agora Agent Service
 
-Gin-based Agora Conversational AI backend using the official Go SDK: `github.com/AgoraIO/agora-agents-go/v2`.
+Gin-based Agora Conversational AI backend using the official Go SDK: `github.com/AgoraIO/agora-agents-go/v3`.
 
 ## Quick Start
 
@@ -101,7 +101,7 @@ agora project env write server/.env.local
 - `POST /startAgent`
 - `POST /stopAgent`
 
-`/get_config` returns a one-hour combined RTC + RTM token. The active agent pipeline is GeminiSTT `gemini-3.5-transcribe-live` → Gemini `gemini-3.6-flash` → Gemini TTS preview `gemini-3.8-flash-tts`. `GOOGLE_API_KEY` is used by both Gemini stages; no Gemini TTS service-account credentials are required. Sessions start through standard `NewAgoraClient`.
+`/get_config` returns a one-hour RTC + RTM client token. The active agent pipeline is GeminiSTT `gemini-3.5-transcribe-live` → Gemini `gemini-3.6-flash` → Gemini TTS `gemini-3.8-flash-tts`. `GOOGLE_API_KEY` is used by all three Gemini stages as a BYOK credential; no Gemini TTS service-account credentials are required. Sessions start as ephemeral v3 sessions through `NewAgoraClient` at `https://agents.api.agora.io`.
 
 Manual checks:
 
@@ -135,6 +135,6 @@ make verify-local-go
 
 - Local full-stack mode: Next rewrites proxy here through `AGENT_BACKEND_URL`
 - Deployment mode: deploy this service separately and point the Next app's `AGENT_BACKEND_URL` at it
-- This backend uses Gin plus the official Go Agent Server SDK v2.11.0, not a hand-written direct REST client
+- This backend uses Gin plus the official Go Agents SDK v3.0.0, not a hand-written direct REST client
 
-This demo uses the published Agora Agent Kit SDK v2.11.0. Gemini TTS is a preview provider; see the root README for model, voice, and style settings.
+This demo uses the published Agora Agents SDK v3.0.0. See the root README for model, voice, and style settings.

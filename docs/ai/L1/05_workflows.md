@@ -27,7 +27,7 @@ Edit `server/agent.go`:
 - **TTS:** change `vendors.NewGeminiTTS(...)`; the default model is `gemini-3.8-flash-tts` with voice `Puck`.
 - **Credentials:** all three default providers reuse `GOOGLE_API_KEY`; add another env var only for an intentional alternate provider.
 - **Agent parameters:** edit `agentkit.WithParameters(...)` / `WithAdvancedFeatures(...)` for server-side RTM data channel, error messages, and tool flags.
-- **Session:** edit `agentkit.CreateSessionOptions{...}` fields like `IdleTimeout`, `ExpiresIn`, and `EnableStringUID`.
+- **Session:** edit `agentkit.CreateSessionOptions{...}` fields like `IdleTimeout`, `MaxDuration`, and `AudioScenario`.
 
 After editing, run `make fmt` and `make verify-backend`.
 
@@ -64,7 +64,7 @@ make dev
 
 ## Token Renewal
 
-The browser receives `token-privilege-will-expire` from RTC and calls `getConfig()` twice — once with the RTC `client.uid`, once with the stored `agoraData.uid`. The Go backend re-issues RTM-capable RTC tokens via `agentkit.GenerateConvoAIToken`. If a request passes `uid=0`, the backend generates a non-zero UID because Agora RTC treats `0` as auto-assign but RTM token subjects cannot use `0`.
+The browser receives `token-privilege-will-expire` from RTC and calls `getConfig()` twice — once with the RTC `client.uid`, once with the stored `agoraData.uid`. The Go backend re-issues RTM-capable RTC tokens via `agentkit.GenerateClientToken`. If a request passes `uid=0`, the backend generates a non-zero UID because Agora RTC treats `0` as auto-assign but RTM token subjects cannot use `0`.
 
 ## Update Module Guides After Behavior Changes
 

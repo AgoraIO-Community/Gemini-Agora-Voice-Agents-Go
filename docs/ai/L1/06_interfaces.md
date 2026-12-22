@@ -50,7 +50,7 @@ Error responses use `{ "detail": "..." }`, not the success envelope.
 ```json
 {
   "app_id": "string",
-  "token": "string",                // built by agentkit.GenerateConvoAIToken
+  "token": "string",                // built by agentkit.GenerateClientToken
   "uid": "string",                  // serialized number
   "channel_name": "string",
   "agent_uid": "string"
@@ -65,30 +65,45 @@ The Go server does not POST a hand-written JSON payload to Agora — it uses the
 
 ```go
 agent := agentkit.NewAgent(
-    /* prompt, VAD, greeting, maxHistory via WithName/WithInstructions/etc. */
-    agentkit.WithAdvancedFeatures(&agentkit.AdvancedFeatures{
-        EnableRtm:   &enableRTM,
-        EnableTools: &enableTools,
-    }),
-    agentkit.WithParameters(&agentkit.SessionParams{
-        DataChannel:        &dataChannel,        // "rtm"
-        EnableErrorMessage: &enableErrorMessage, // true
-        EnableMetrics:      &enableMetrics,      // true
+    s.sessionClient,
+    agentkit.WithInstructions(instructions), // agentPrompt + current model and voice
+    agentkit.WithGreeting(s.greeting),
+    agentkit.WithTurnDetectionConfig(&agentkit.TurnDetectionConfig{
+        Language:        Agora.AsrLanguageEnUs.Ptr(),
+        SpeechThreshold: float64Ptr(0.5),
+        StartOfSpeech: &agentkit.StartOfSpeechConfig{
+            Type: "vad", InterruptDurationMs: intPtr(160), PrefixPaddingMs: intPtr(300),
+        },
+        EndOfSpeech: &agentkit.EndOfSpeechConfig{Type: "vad", SilenceDurationMs: intPtr(480)},
     }),
 ).
-    WithLlm(vendors.NewGemini(vendors.GeminiOptions{APIKey: googleAPIKey, Model: "gemini-3.6-flash"})).
-    WithStt(vendors.NewGeminiSTT(vendors.GeminiSTTOptions{APIKey: googleAPIKey, LanguageCodes: []string{"en-US"}})).
-    WithTts(vendors.NewGeminiTTS(vendors.GeminiTTSOptions{APIKey: googleAPIKey, Model: "gemini-3.8-flash-tts", Voice: "Puck", Style: "warm and reassuring"}))
+    WithLlm(vendors.NewGemini(vendors.GeminiOptions{
+        APIKey: s.googleAPIKey, Model: "gemini-3.6-flash",
+        FailureMessage: "Please wait a moment.", MaxHistory: intPtr(15),
+    })).
+    WithStt(vendors.NewGeminiSTT(vendors.GeminiSTTOptions{
+        APIKey: s.googleAPIKey, Model: vendors.GeminiSTTModel35Live,
+        LanguageHints: []string{"en-US"},
+        CustomVocabulary: []string{"Agora", "Gemini"},
+        WordTimestamp: Agora.Bool(false),
+    })).
+    WithTts(vendors.NewGeminiTTS(vendors.GeminiTTSOptions{
+        APIKey: s.googleAPIKey, Model: "gemini-3.8-flash-tts",
+        Voice: "Puck", Style: "warm and reassuring",
+    }))
+```
 
-session := agent.CreateSession(s.sessionClient, agentkit.CreateSessionOptions{
-    Channel:         channelName,
-    AgentUID:        strconv.Itoa(agentUID),
-    RemoteUIDs:      []string{strconv.Itoa(userUID)},
-    EnableStringUID: &enableStringUID,
-    IdleTimeout:     &idleTimeout,
-    ExpiresIn:       expiresIn,
+```go
+session := agent.CreateSession(agentkit.CreateSessionOptions{
+    Channel:       channelName,
+    AgentUID:      strconv.Itoa(agentUID),
+    RemoteUIDs:    []string{strconv.Itoa(userUID)},
+    IdleTimeout:   &idleTimeout, // 30
+    MaxDuration:   &maxDuration, // 3600 seconds
+    AudioScenario: "chorus",
 })
-agentID, err := session.Start(ctx)
+
+sessionID, err := session.Start(ctx) // returned to the browser as agent_id
 ```
 
 ## RTM Event Shapes (Client-Side)
@@ -97,8 +112,8 @@ agentID, err := session.Start(ctx)
 
 - `TRANSCRIPT_UPDATED` — `{ uid, text, status, timestamp }[]`
 - `AGENT_STATE_CHANGED` — `AgentState`
-- `AGENT_METRICS` — `{ type, name, value, timestamp }`
-- `MESSAGE_ERROR` — `{ module, code, message, send_ts }`
+- `AGENT_METRICS` — `{ type, name, value, timestamp }` (not delivered on v3 sessions)
+- `MESSAGE_ERROR` — `{ module, code, message, send_ts }` (not delivered on v3 sessions)
 - `MESSAGE_SAL_STATUS` — `{ status, timestamp }`
 - `AGENT_ERROR` — SDK error info
 
@@ -121,4 +136,4 @@ agentID, err := session.Start(ctx)
 - [Managed Agent Config](L2/managed_agent_config.md) — Detailed field reference.
 - [Verification Scripts](L2/verification_scripts.md) — How the contracts above are enforced in CI.
 
-Optional server-only preview controls: `GEMINI_TTS_MODEL`, `GEMINI_TTS_VOICE`, `GEMINI_TTS_STYLE`. Defaults: `gemini-3.8-flash-tts`, `Puck`, `warm and reassuring`.
+Optional server-only TTS controls: `GEMINI_TTS_MODEL`, `GEMINI_TTS_VOICE`, `GEMINI_TTS_STYLE`. Defaults: `gemini-3.8-flash-tts`, `Puck`, `warm and reassuring`.

@@ -63,21 +63,21 @@ If `AGENT_BACKEND_URL` is unset/empty, **no rewrites register** — the client c
 
 `server/agent.go`:
 
-- `agentService` holds the `agentkit.AgoraClient` built with `option.AreaUS` plus app ID / app certificate credentials.
-- `generateConfig(channel, uid)` treats missing, zero, and negative UIDs as "generate a usable UID", then calls `agentkit.GenerateConvoAIToken` with `ExpiresInHours(1)`.
-- `start(...)` constructs `agentkit.NewAgent(...)` with GeminiSTT / Gemini / GeminiTTS providers sharing `GOOGLE_API_KEY`, `WithTurnDetectionConfig`, server-side RTM/error parameters, then `agent.CreateSession(...)` + `session.Start(ctx)`.
-- `stop(agentId)` ends the session via the SDK.
+- `agentService` holds the v3 `agentkit.AgoraClient` built with app ID / app certificate credentials and no area, so it uses `https://agents.api.agora.io`.
+- `generateConfig(channel, uid)` treats missing, zero, and negative UIDs as "generate a usable UID", then calls `agentkit.GenerateClientToken` with `ExpiresInHours(1)`. The token is RTC + RTM only (no ConvoAI service).
+- `start(...)` constructs `agentkit.NewAgent(...)` with GeminiSTT / Gemini / GeminiTTS providers sharing `GOOGLE_API_KEY`, flat v3 `WithTurnDetectionConfig`, then `agent.CreateSession(...)` (v3 ephemeral session) + `session.Start(ctx)`, which returns the session ID returned as `agent_id`.
+- `stop(agentId)` stops the retained session, or falls back to `client.Sessions.Stop(ctx, id)`; 404 and 409 `TaskNotRunning` / `TaskConflict` count as already stopped.
 
 ## Managed Agent Defaults (server/agent.go)
 
 | Stage | Vendor       | Config highlights                                            |
 | ----- | ------------ | ------------------------------------------------------------ |
-| STT   | `GeminiSTT` | `gemini-3.5-transcribe-live`, `LanguageCodes: ["en-US"]` |
-| LLM   | `Gemini`    | `Model: "gemini-3.6-flash"`, `MaxHistory: 15`, `MaxOutputTokens: 1024`, `Temperature: 0.7`, `TopP: 0.95` |
+| STT   | `GeminiSTT` | `gemini-3.5-transcribe-live`, `LanguageHints: ["en-US"]`, custom vocabulary `Agora`, `Gemini` |
+| LLM   | `Gemini`    | `Model: "gemini-3.6-flash"`, `MaxHistory: 15`, `FailureMessage: "Please wait a moment."` |
 | TTS | `GeminiTTS` | `gemini-3.8-flash-tts`, voice `Puck`, natural-language `style` |
 | VAD   | Agora        | `SpeechThreshold: 0.5`, start mode `vad`, `InterruptDurationMs: 160`, `PrefixPaddingMs: 300`, end mode `vad`, `SilenceDurationMs: 480` |
 
-Agent parameters: `DataChannel: "rtm"`, `EnableErrorMessage: true`, `EnableMetrics: true`. Advanced features: `EnableRtm: true`, `EnableTools: true`. Session options: `IdleTimeout: 30`, `ExpiresIn: ExpiresInHours(1)`, `EnableStringUID: false`.
+Session options: `IdleTimeout: 30`, `MaxDuration: 3600`, `AudioScenario: "chorus"`. There are no RTM, data-channel, metrics, or error-message switches: v3 rejects them. RTM is the only data channel and is always on; agent metrics and error events are not delivered.
 
 ## Why This Shape
 
@@ -104,7 +104,7 @@ The prompt describes the Gemini ASR/LLM/TTS pipeline and the session's selected
 voice and model. It permits occasional performance cues. The transcript view
 hides only known cues in agent messages (including incomplete streaming cues);
 raw toolkit events and TTS input remain unchanged. Streaming cue interpretation
-by the preview TTS has not been verified.
+by the TTS has not been verified.
 
 The transcript header includes a **Show cues** toggle, off by default. It changes
 only rendered agent text and never modifies TTS input or raw transcript events.

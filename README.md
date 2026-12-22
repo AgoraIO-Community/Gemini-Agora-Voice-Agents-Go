@@ -1,14 +1,15 @@
 # Agora Conversational AI Go Quickstart
 
-## Gemini TTS preview variant
+## Gemini cascade on the v3 API
 
-**Current environment:** `gemini-3.8-flash-tts` greeting audio is verified in all three demos.
-
-This recipe uses the published Agora Agent Kit SDK **v2.11.0**.
-The pipeline is GeminiSTT → Gemini `gemini-3.6-flash` → Gemini 3.8 Flash TTS.
-All three stages use server-only `GOOGLE_API_KEY`. AgentSession automatically uses
-`agora-feature: gemini-live` and the preview endpoint for start and subsequent
-session operations. Keep the retained session for stopping the agent.
+This recipe uses the published Agora Agents SDK for Go **v3.0.0**
+(`github.com/AgoraIO/agora-agents-go/v3`). It starts ephemeral v3 sessions at
+`https://agents.api.agora.io`; the region is optional and defaults to global.
+The pipeline is GeminiSTT `gemini-3.5-transcribe-live` → Gemini `gemini-3.6-flash`
+→ Gemini 3.8 Flash TTS, all generally available on v3 with bring-your-own-key.
+All three stages use server-only `GOOGLE_API_KEY`, sent as a BYOK credential.
+No `agora-feature` header or preview endpoint is involved. The v2 version of this
+recipe lives on the [`v2` branch](../../tree/v2).
 
 Set these optional values in `server/.env.local`:
 
@@ -19,10 +20,9 @@ GEMINI_TTS_STYLE="warm and reassuring"
 ```
 
 Use `GEMINI_TTS_MODEL=gemini-3.8-flash-tts` and restart the backend after configuration changes.
-SDK dependencies are pinned to v2.11.0; no sibling SDK checkout is required.
-Gemini TTS remains a preview provider within the released SDK.
+SDK dependencies are pinned to v3.0.0; no sibling SDK checkout is required.
 
-Build and run a real-time voice agent with **GeminiSTT**, Gemini 3.6, and Gemini TTS preview.
+Build and run a real-time voice agent with **GeminiSTT**, Gemini 3.6, and Gemini TTS.
 
 The project includes a Next.js web client and a Go backend. The browser connects to Agora RTC and RTM, while the backend creates and manages the Conversational AI agent session.
 
@@ -32,7 +32,7 @@ The project includes a Next.js web client and a Go backend. The browser connects
 Microphone -> GeminiSTT -> Gemini 3.6 LLM -> Gemini TTS -> Browser
 ```
 
-The backend uses Agora Agent Kit SDK v2.11.0 for Go. Gemini ASR, Gemini LLM, and Gemini TTS use the same Google API key. Gemini TTS uses the same server-only Google API key through the preview SDK.
+The backend uses the Agora Agents SDK v3.0.0 for Go. Gemini ASR, Gemini LLM, and Gemini TTS use the same server-only Google API key.
 
 ## Prerequisites
 
@@ -133,7 +133,7 @@ The prompt describes the Gemini ASR/LLM/TTS pipeline and selected voice and mode
 It permits occasional performance cues. The transcript view hides known cues in
 agent messages, including incomplete streamed cues; raw transcript events and TTS
 input stay unchanged. The **Show cues** toggle displays cues in the transcript.
-Streaming cue interpretation by the preview TTS has not been verified.
+Cues are written in square brackets, such as `[laugh]` and `[short pause]`; the v3 API does not accept angle-bracket tags in instructions. Streaming cue interpretation by the TTS has not been verified.
 
 The agent introduces itself as **Gemini** in the prompt and default greeting.
 
@@ -141,9 +141,9 @@ The agent introduces itself as **Gemini** in the prompt and default greeting.
 
 1. The browser requests a channel, UID, and RTC/RTM token from the Go backend.
 2. The browser joins Agora RTC and RTM and publishes microphone audio.
-3. The backend starts a Conversational AI agent in the channel.
+3. The backend starts an ephemeral v3 agent session in the channel.
 4. GeminiSTT transcribes the user, Gemini 3.6 generates the response, and Gemini TTS produces the agent audio.
-5. Transcript, agent state, and pipeline metrics are delivered to the browser over RTM.
+5. Transcript and agent state are delivered to the browser over RTM. v3 sessions do not deliver agent metrics or error events, so the pipeline latency panel stays empty.
 
 The browser uses stable `/api/*` paths. In local development, Next.js rewrites those requests to the Go backend through `AGENT_BACKEND_URL`.
 
